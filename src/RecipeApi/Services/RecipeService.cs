@@ -7,7 +7,7 @@ namespace RecipeApi.Services;
 
 public class RecipeService(AppDbContext db) : IRecipeService
 {
-    public async Task<List<RecipeSummaryResponse>> GetAllAsync(RecipeQueryParameters query)
+    public async Task<PagedResponse<RecipeSummaryResponse>> GetAllAsync(RecipeQueryParameters query)
     {
         // start with all recipes, only add a filter if it was passed in
         IQueryable<Recipe> recipes = db.Recipes;
@@ -37,14 +37,39 @@ public class RecipeService(AppDbContext db) : IRecipeService
             recipes = recipes.Where(r => r.PrepTimeMinutes + r.CookTimeMinutes <= query.MaxTime);
         }
 
-        return await recipes
-            .OrderBy(r => r.Title)
+        var descending = query.SortDir == "desc";
+
+        IOrderedQueryable<Recipe> sorted = query.SortBy switch
+        {
+            "totalTime" => descending
+                ? recipes.OrderByDescending(r => r.PrepTimeMinutes + r.CookTimeMinutes)
+                : recipes.OrderBy(r => r.PrepTimeMinutes + r.CookTimeMinutes),
+            "createdAt" => descending
+                ? recipes.OrderByDescending(r => r.CreatedAt)
+                : recipes.OrderBy(r => r.CreatedAt),
+            _ => descending
+                ? recipes.OrderByDescending(r => r.Title)
+                : recipes.OrderBy(r => r.Title)
+        };
+
+        // sort by id too so ties stay in the same order between pages
+        sorted = sorted.ThenBy(r => r.Id);
+
+        // get the total before skip/take so we can work out total pages
+        var totalCount = await sorted.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+
+        var items = await sorted
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .Select(r => new RecipeSummaryResponse(
                 r.Id,
                 r.Title,
                 r.PrepTimeMinutes + r.CookTimeMinutes,
                 r.Difficulty))
             .ToListAsync();
+
+        return new PagedResponse<RecipeSummaryResponse>(items, query.Page, query.PageSize, totalCount, totalPages);
     }
 
     public async Task<RecipeDetailResponse?> GetByIdAsync(int id)
