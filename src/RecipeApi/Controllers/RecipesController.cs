@@ -36,4 +36,32 @@ public class RecipesController(IRecipeService recipeService) : ControllerBase
         var recipe = await recipeService.CreateAsync(request);
         return CreatedAtAction(nameof(GetById), new { id = recipe.Id }, recipe);
     }
+
+    // PUT /api/recipes/5
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, CreateRecipeRequest request)
+    {
+        var updated = await recipeService.UpdateAsync(id, request);
+
+        if (!updated)
+        {
+            return NotFound();
+        }
+
+        return NoContent();
+    }
+
+    // DELETE /api/recipes/5
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var deleted = await recipeService.DeleteAsync(id);
+
+        if (!deleted)
+        {
+            return NotFound();
+        }
+
+        return NoContent();
+    }
 }

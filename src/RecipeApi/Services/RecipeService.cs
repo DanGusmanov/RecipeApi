@@ -31,15 +31,61 @@ public class RecipeService(AppDbContext db) : IRecipeService
 
     public async Task<RecipeDetailResponse> CreateAsync(CreateRecipeRequest request)
     {
-        var recipe = new Recipe
+        var recipe = new Recipe();
+        await FillRecipeAsync(recipe, request);
+
+        // single save so everything goes in together, or nothing does
+        db.Recipes.Add(recipe);
+        await db.SaveChangesAsync();
+
+        return ToDetailResponse(recipe);
+    }
+
+    public async Task<bool> UpdateAsync(int id, CreateRecipeRequest request)
+    {
+        var recipe = await db.Recipes
+            .Include(r => r.RecipeIngredients)
+            .Include(r => r.Steps)
+            .FirstOrDefaultAsync(r => r.Id == id);
+
+        if (recipe is null)
         {
-            Title = request.Title.Trim(),
-            Description = request.Description?.Trim(),
-            PrepTimeMinutes = request.PrepTimeMinutes,
-            CookTimeMinutes = request.CookTimeMinutes,
-            Servings = request.Servings,
-            Difficulty = request.Difficulty
-        };
+            return false;
+        }
+
+        // put replaces everything, so clear out the old ingredients and steps first
+        recipe.RecipeIngredients.Clear();
+        recipe.Steps.Clear();
+        await FillRecipeAsync(recipe, request);
+
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteAsync(int id)
+    {
+        var recipe = await db.Recipes.FindAsync(id);
+
+        if (recipe is null)
+        {
+            return false;
+        }
+
+        // cascade delete takes care of the steps and ingredient links
+        db.Recipes.Remove(recipe);
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    // used by both create and update
+    private async Task FillRecipeAsync(Recipe recipe, CreateRecipeRequest request)
+    {
+        recipe.Title = request.Title.Trim();
+        recipe.Description = request.Description?.Trim();
+        recipe.PrepTimeMinutes = request.PrepTimeMinutes;
+        recipe.CookTimeMinutes = request.CookTimeMinutes;
+        recipe.Servings = request.Servings;
+        recipe.Difficulty = request.Difficulty;
 
         // look up all the ingredients we already have in one query
         var names = request.Ingredients.Select(i => Ingredient.NormalizeName(i.Name)).ToList();
@@ -66,15 +112,10 @@ public class RecipeService(AppDbContext db) : IRecipeService
         }
 
         // steps come in as a plain list, number them 1, 2, 3...
-        recipe.Steps = request.Steps
-            .Select((text, index) => new Step { StepNumber = index + 1, Instruction = text.Trim() })
-            .ToList();
-
-        // one save so the recipe, new ingredients and steps all go in together or not at all
-        db.Recipes.Add(recipe);
-        await db.SaveChangesAsync();
-
-        return ToDetailResponse(recipe);
+        for (var i = 0; i < request.Steps.Count; i++)
+        {
+            recipe.Steps.Add(new Step { StepNumber = i + 1, Instruction = request.Steps[i].Trim() });
+        }
     }
 
     private static RecipeDetailResponse ToDetailResponse(Recipe recipe)
