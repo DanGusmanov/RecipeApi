@@ -4,7 +4,7 @@ namespace RecipeApi.Services;
 
 public interface IRecipeService
 {
-    Task<List<RecipeSummaryResponse>> GetAllAsync();
+    Task<List<RecipeSummaryResponse>> GetAllAsync(RecipeQueryParameters query);
     Task<RecipeDetailResponse?> GetByIdAsync(int id);
     Task<RecipeDetailResponse> CreateAsync(CreateRecipeRequest request);
     Task<bool> UpdateAsync(int id, CreateRecipeRequest request);

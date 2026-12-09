@@ -8,11 +8,11 @@ namespace RecipeApi.Controllers;
 [Route("api/[controller]")]
 public class RecipesController(IRecipeService recipeService) : ControllerBase
 {
-    // GET /api/recipes
+    // GET /api/recipes?search=pasta&difficulty=Easy
     [HttpGet]
-    public async Task<ActionResult<List<RecipeSummaryResponse>>> GetAll()
+    public async Task<ActionResult<List<RecipeSummaryResponse>>> GetAll([FromQuery] RecipeQueryParameters query)
     {
-        return Ok(await recipeService.GetAllAsync());
+        return Ok(await recipeService.GetAllAsync(query));
     }
 
     // GET /api/recipes/5

@@ -7,9 +7,37 @@ namespace RecipeApi.Services;
 
 public class RecipeService(AppDbContext db) : IRecipeService
 {
-    public async Task<List<RecipeSummaryResponse>> GetAllAsync()
+    public async Task<List<RecipeSummaryResponse>> GetAllAsync(RecipeQueryParameters query)
     {
-        return await db.Recipes
+        // start with all recipes, only add a filter if it was passed in
+        IQueryable<Recipe> recipes = db.Recipes;
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim().ToLower();
+            recipes = recipes.Where(r =>
+                r.Title.ToLower().Contains(search) ||
+                (r.Description != null && r.Description.ToLower().Contains(search)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.Ingredient))
+        {
+            var ingredient = Ingredient.NormalizeName(query.Ingredient);
+            recipes = recipes.Where(r =>
+                r.RecipeIngredients.Any(ri => ri.Ingredient.Name.Contains(ingredient)));
+        }
+
+        if (query.Difficulty is not null)
+        {
+            recipes = recipes.Where(r => r.Difficulty == query.Difficulty);
+        }
+
+        if (query.MaxTime is not null)
+        {
+            recipes = recipes.Where(r => r.PrepTimeMinutes + r.CookTimeMinutes <= query.MaxTime);
+        }
+
+        return await recipes
             .OrderBy(r => r.Title)
             .Select(r => new RecipeSummaryResponse(
                 r.Id,
