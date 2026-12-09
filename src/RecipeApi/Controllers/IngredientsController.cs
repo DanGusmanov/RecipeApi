@@ -42,14 +42,12 @@ public class IngredientsController(AppDbContext db) : ControllerBase
     {
         var name = Ingredient.NormalizeName(request.Name);
 
-        if (name.Length == 0)
-        {
-            return BadRequest("Name cannot be empty.");
-        }
-
         if (await db.Ingredients.AnyAsync(i => i.Name == name))
         {
-            return Conflict($"Ingredient '{name}' already exists.");
+            return Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Ingredient already exists",
+                detail: $"Ingredient '{name}' already exists.");
         }
 
         var ingredient = new Ingredient { Name = name };

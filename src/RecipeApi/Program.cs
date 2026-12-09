@@ -10,7 +10,12 @@ var builder = WebApplication.CreateBuilder(args);
 // strict numbers + enums as strings ("Easy" instead of 0)
 // controllers and openapi use separate json options so set both
 // strict to fix swagger ui not accepting the id param
-builder.Services.AddControllers()
+builder.Services.AddControllers(options =>
+    {
+        // stops the extra "The request field is required." error when the json is bad,
+        // every dto already marks its required fields with [Required]
+        options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
@@ -30,7 +35,13 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<IRecipeService, RecipeService>();
 
+// every error comes back as the same json shape (ProblemDetails) instead of html or an empty body
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
