@@ -1,0 +1,9 @@
+using RecipeApi.Dtos;
+
+namespace RecipeApi.Services;
+
+public interface IRecipeService
+{
+    Task<List<RecipeSummaryResponse>> GetAllAsync();
+    Task<RecipeDetailResponse?> GetByIdAsync(int id);
+}
