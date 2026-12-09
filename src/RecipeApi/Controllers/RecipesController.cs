@@ -28,4 +28,12 @@ public class RecipesController(IRecipeService recipeService) : ControllerBase
 
         return Ok(recipe);
     }
+
+    // POST /api/recipes
+    [HttpPost]
+    public async Task<ActionResult<RecipeDetailResponse>> Create(CreateRecipeRequest request)
+    {
+        var recipe = await recipeService.CreateAsync(request);
+        return CreatedAtAction(nameof(GetById), new { id = recipe.Id }, recipe);
+    }
 }

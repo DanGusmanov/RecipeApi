@@ -40,8 +40,7 @@ public class IngredientsController(AppDbContext db) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<IngredientResponse>> Create(CreateIngredientRequest request)
     {
-        // Store names the same way every time so "Garlic " and "garlic" match
-        var name = request.Name.Trim().ToLower();
+        var name = Ingredient.NormalizeName(request.Name);
 
         if (name.Length == 0)
         {

@@ -6,4 +6,5 @@ public interface IRecipeService
 {
     Task<List<RecipeSummaryResponse>> GetAllAsync();
     Task<RecipeDetailResponse?> GetByIdAsync(int id);
+    Task<RecipeDetailResponse> CreateAsync(CreateRecipeRequest request);
 }

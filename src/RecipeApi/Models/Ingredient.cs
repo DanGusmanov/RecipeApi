@@ -6,4 +6,7 @@ public class Ingredient
     public string Name { get; set; } = "";
 
     public List<RecipeIngredient> RecipeIngredients { get; set; } = new();
+
+    // names are stored trimmed and lowercase so "Garlic " and "garlic" are the same ingredient
+    public static string NormalizeName(string name) => name.Trim().ToLowerInvariant();
 }
