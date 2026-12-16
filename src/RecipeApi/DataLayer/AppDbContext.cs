@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using RecipeApi.Models;
 
-namespace RecipeApi.Data;
+namespace RecipeApi.DataLayer;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using RecipeApi.Data;
+using RecipeApi.DataLayer;
 using RecipeApi.Dtos;
 using RecipeApi.Models;
 

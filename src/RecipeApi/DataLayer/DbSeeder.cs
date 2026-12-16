@@ -1,6 +1,6 @@
 using RecipeApi.Models;
 
-namespace RecipeApi.Data;
+namespace RecipeApi.DataLayer;
 
 public static class DbSeeder
 {

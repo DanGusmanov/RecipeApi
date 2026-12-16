@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
-using RecipeApi.Data;
+using RecipeApi.DataLayer;
 using RecipeApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
