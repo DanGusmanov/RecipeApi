@@ -1,60 +1,48 @@
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using RecipeApi.DataLayer;
+using RecipeApi.BusinessLayer;
 using RecipeApi.Dtos;
-using RecipeApi.Models;
 
 namespace RecipeApi.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class IngredientsController(AppDbContext db) : ControllerBase
+public class IngredientsController(IIngredientsManager ingredientsManager) : ControllerBase
 {
     // GET /api/ingredients
     [HttpGet]
     public async Task<ActionResult<List<IngredientResponse>>> GetAll()
     {
-        var ingredients = await db.Ingredients
-            .OrderBy(i => i.Name)
-            .Select(i => new IngredientResponse(i.Id, i.Name))
-            .ToListAsync();
-
-        return Ok(ingredients);
+        return Ok(await ingredientsManager.GetAllAsync());
     }
 
     // GET /api/ingredients/5
     [HttpGet("{id}")]
     public async Task<ActionResult<IngredientResponse>> GetById(int id)
     {
-        var ingredient = await db.Ingredients.FindAsync(id);
+        var ingredient = await ingredientsManager.GetByIdAsync(id);
 
         if (ingredient is null)
         {
             return NotFound();
         }
 
-        return Ok(new IngredientResponse(ingredient.Id, ingredient.Name));
+        return Ok(ingredient);
     }
 
     // POST /api/ingredients
     [HttpPost]
     public async Task<ActionResult<IngredientResponse>> Create(CreateIngredientRequest request)
     {
-        var name = Ingredient.NormalizeName(request.Name);
+        var ingredient = await ingredientsManager.CreateAsync(request);
 
-        if (await db.Ingredients.AnyAsync(i => i.Name == name))
+        if (ingredient is null)
         {
             return Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 title: "Ingredient already exists",
-                detail: $"Ingredient '{name}' already exists.");
+                detail: $"Ingredient '{request.Name.Trim()}' already exists.");
         }
 
-        var ingredient = new Ingredient { Name = name };
-        db.Ingredients.Add(ingredient);
-        await db.SaveChangesAsync();
-
-        var response = new IngredientResponse(ingredient.Id, ingredient.Name);
-        return CreatedAtAction(nameof(GetById), new { id = ingredient.Id }, response);
+        return CreatedAtAction(nameof(GetById), new { id = ingredient.Id }, ingredient);
     }
 }
