@@ -1,84 +1,34 @@
-using Microsoft.EntityFrameworkCore;
 using RecipeApi.DataLayer;
 using RecipeApi.Dtos;
 using RecipeApi.Models;
 
-namespace RecipeApi.Services;
+namespace RecipeApi.BusinessLayer;
 
-public class RecipeService(AppDbContext db) : IRecipeService
+// Recipe rules live here, uses the recipe and ingredient repositories for the database
+public class RecipesManager(
+    IRecipeRepository recipeRepository,
+    IIngredientRepository ingredientRepository) : IRecipesManager
 {
     public async Task<PagedResponse<RecipeSummaryResponse>> GetAllAsync(RecipeQueryParameters query)
     {
-        // start with all recipes, only add a filter if it was passed in
-        IQueryable<Recipe> recipes = db.Recipes;
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var search = query.Search.Trim().ToLower();
-            recipes = recipes.Where(r =>
-                r.Title.ToLower().Contains(search) ||
-                (r.Description != null && r.Description.ToLower().Contains(search)));
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.Ingredient))
-        {
-            var ingredient = Ingredient.NormalizeName(query.Ingredient);
-            recipes = recipes.Where(r =>
-                r.RecipeIngredients.Any(ri => ri.Ingredient.Name.Contains(ingredient)));
-        }
-
-        if (query.Difficulty is not null)
-        {
-            recipes = recipes.Where(r => r.Difficulty == query.Difficulty);
-        }
-
-        if (query.MaxTime is not null)
-        {
-            recipes = recipes.Where(r => r.PrepTimeMinutes + r.CookTimeMinutes <= query.MaxTime);
-        }
-
-        var descending = query.SortDir == "desc";
-
-        IOrderedQueryable<Recipe> sorted = query.SortBy switch
-        {
-            "totalTime" => descending
-                ? recipes.OrderByDescending(r => r.PrepTimeMinutes + r.CookTimeMinutes)
-                : recipes.OrderBy(r => r.PrepTimeMinutes + r.CookTimeMinutes),
-            "createdAt" => descending
-                ? recipes.OrderByDescending(r => r.CreatedAt)
-                : recipes.OrderBy(r => r.CreatedAt),
-            _ => descending
-                ? recipes.OrderByDescending(r => r.Title)
-                : recipes.OrderBy(r => r.Title)
-        };
-
-        // sort by id too so ties stay in the same order between pages
-        sorted = sorted.ThenBy(r => r.Id);
-
-        // get the total before skip/take so we can work out total pages
-        var totalCount = await sorted.CountAsync();
+        var totalCount = await recipeRepository.CountAsync(query);
         var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
 
-        var items = await sorted
-            .Skip((query.Page - 1) * query.PageSize)
-            .Take(query.PageSize)
+        var recipes = await recipeRepository.GetPageAsync(query);
+        var items = recipes
             .Select(r => new RecipeSummaryResponse(
                 r.Id,
                 r.Title,
                 r.PrepTimeMinutes + r.CookTimeMinutes,
                 r.Difficulty))
-            .ToListAsync();
+            .ToList();
 
         return new PagedResponse<RecipeSummaryResponse>(items, query.Page, query.PageSize, totalCount, totalPages);
     }
 
     public async Task<RecipeDetailResponse?> GetByIdAsync(int id)
     {
-        var recipe = await db.Recipes
-            .Include(r => r.RecipeIngredients).ThenInclude(ri => ri.Ingredient)
-            .Include(r => r.Steps)
-            .FirstOrDefaultAsync(r => r.Id == id);
-
+        var recipe = await recipeRepository.GetByIdAsync(id);
         return recipe is null ? null : ToDetailResponse(recipe);
     }
 
@@ -88,18 +38,14 @@ public class RecipeService(AppDbContext db) : IRecipeService
         await FillRecipeAsync(recipe, request);
 
         // single save so everything goes in together, or nothing does
-        db.Recipes.Add(recipe);
-        await db.SaveChangesAsync();
+        await recipeRepository.AddAsync(recipe);
 
         return ToDetailResponse(recipe);
     }
 
     public async Task<bool> UpdateAsync(int id, CreateRecipeRequest request)
     {
-        var recipe = await db.Recipes
-            .Include(r => r.RecipeIngredients)
-            .Include(r => r.Steps)
-            .FirstOrDefaultAsync(r => r.Id == id);
+        var recipe = await recipeRepository.GetByIdAsync(id);
 
         if (recipe is null)
         {
@@ -111,22 +57,20 @@ public class RecipeService(AppDbContext db) : IRecipeService
         recipe.Steps.Clear();
         await FillRecipeAsync(recipe, request);
 
-        await db.SaveChangesAsync();
+        await recipeRepository.UpdateAsync(recipe);
         return true;
     }
 
     public async Task<bool> DeleteAsync(int id)
     {
-        var recipe = await db.Recipes.FindAsync(id);
+        var recipe = await recipeRepository.GetByIdAsync(id);
 
         if (recipe is null)
         {
             return false;
         }
 
-        // cascade delete takes care of the steps and ingredient links
-        db.Recipes.Remove(recipe);
-        await db.SaveChangesAsync();
+        await recipeRepository.DeleteAsync(recipe);
         return true;
     }
 
@@ -142,9 +86,7 @@ public class RecipeService(AppDbContext db) : IRecipeService
 
         // look up all the ingredients we already have in one query
         var names = request.Ingredients.Select(i => Ingredient.NormalizeName(i.Name)).ToList();
-        var existing = await db.Ingredients
-            .Where(i => names.Contains(i.Name))
-            .ToDictionaryAsync(i => i.Name);
+        var existing = (await ingredientRepository.GetByNamesAsync(names)).ToDictionary(i => i.Name);
 
         foreach (var item in request.Ingredients)
         {

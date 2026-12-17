@@ -21,6 +21,12 @@ public class IngredientRepository(AppDbContext db) : IIngredientRepository
         return await db.Ingredients.AnyAsync(i => i.Name == name);
     }
 
+    // gets all the matching ingredients in one query instead of one per name
+    public async Task<List<Ingredient>> GetByNamesAsync(List<string> names)
+    {
+        return await db.Ingredients.Where(i => names.Contains(i.Name)).ToListAsync();
+    }
+
     public async Task AddAsync(Ingredient ingredient)
     {
         db.Ingredients.Add(ingredient);

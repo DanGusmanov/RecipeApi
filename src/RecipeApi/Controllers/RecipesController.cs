@@ -1,25 +1,25 @@
 using Microsoft.AspNetCore.Mvc;
+using RecipeApi.BusinessLayer;
 using RecipeApi.Dtos;
-using RecipeApi.Services;
 
 namespace RecipeApi.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class RecipesController(IRecipeService recipeService) : ControllerBase
+public class RecipesController(IRecipesManager recipesManager) : ControllerBase
 {
     // GET /api/recipes?search=pasta&sortBy=totalTime&page=1
     [HttpGet]
     public async Task<ActionResult<PagedResponse<RecipeSummaryResponse>>> GetAll([FromQuery] RecipeQueryParameters query)
     {
-        return Ok(await recipeService.GetAllAsync(query));
+        return Ok(await recipesManager.GetAllAsync(query));
     }
 
     // GET /api/recipes/5
     [HttpGet("{id}")]
     public async Task<ActionResult<RecipeDetailResponse>> GetById(int id)
     {
-        var recipe = await recipeService.GetByIdAsync(id);
+        var recipe = await recipesManager.GetByIdAsync(id);
 
         if (recipe is null)
         {
@@ -33,7 +33,7 @@ public class RecipesController(IRecipeService recipeService) : ControllerBase
     [HttpPost]
     public async Task<ActionResult<RecipeDetailResponse>> Create(CreateRecipeRequest request)
     {
-        var recipe = await recipeService.CreateAsync(request);
+        var recipe = await recipesManager.CreateAsync(request);
         return CreatedAtAction(nameof(GetById), new { id = recipe.Id }, recipe);
     }
 
@@ -41,7 +41,7 @@ public class RecipesController(IRecipeService recipeService) : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(int id, CreateRecipeRequest request)
     {
-        var updated = await recipeService.UpdateAsync(id, request);
+        var updated = await recipesManager.UpdateAsync(id, request);
 
         if (!updated)
         {
@@ -55,7 +55,7 @@ public class RecipesController(IRecipeService recipeService) : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var deleted = await recipeService.DeleteAsync(id);
+        var deleted = await recipesManager.DeleteAsync(id);
 
         if (!deleted)
         {

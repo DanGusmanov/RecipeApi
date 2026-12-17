@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using RecipeApi.BusinessLayer;
 using RecipeApi.DataLayer;
-using RecipeApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,13 +33,13 @@ builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("Default")));
 
-builder.Services.AddScoped<IRecipeService, RecipeService>();
-
 // controller -> manager -> repository, each one gets the next passed in
 builder.Services.AddScoped<IIngredientsManager, IngredientsManager>();
 builder.Services.AddScoped<IIngredientRepository, IngredientRepository>();
 builder.Services.AddScoped<IStepsManager, StepsManager>();
 builder.Services.AddScoped<IStepRepository, StepRepository>();
+builder.Services.AddScoped<IRecipesManager, RecipesManager>();
+builder.Services.AddScoped<IRecipeRepository, RecipeRepository>();
 
 // every error comes back as the same json shape (ProblemDetails) instead of html or an empty body
 builder.Services.AddProblemDetails();
