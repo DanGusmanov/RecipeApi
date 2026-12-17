@@ -39,6 +39,8 @@ builder.Services.AddScoped<IRecipeService, RecipeService>();
 // controller -> manager -> repository, each one gets the next passed in
 builder.Services.AddScoped<IIngredientsManager, IngredientsManager>();
 builder.Services.AddScoped<IIngredientRepository, IngredientRepository>();
+builder.Services.AddScoped<IStepsManager, StepsManager>();
+builder.Services.AddScoped<IStepRepository, StepRepository>();
 
 // every error comes back as the same json shape (ProblemDetails) instead of html or an empty body
 builder.Services.AddProblemDetails();
